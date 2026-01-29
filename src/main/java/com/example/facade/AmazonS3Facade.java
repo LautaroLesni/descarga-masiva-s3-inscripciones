@@ -14,6 +14,7 @@ import jakarta.inject.Inject;
 import org.jboss.logging.Logger;
 
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -122,6 +123,47 @@ public class AmazonS3Facade {
         }
     }
 
+    public void streamZipFromS3(
+            List<RepositorioArchivo> files,
+            OutputStream outputStream) {
+
+        try (ZipOutputStream zipOut = new ZipOutputStream(outputStream)) {
+
+            for (RepositorioArchivo file : files) {
+                try {
+                    // Check existence
+                    if (!amazonClient.doesObjectExist(file.getNombre())) {
+                        logger.warn("Skipping missing S3 key: " + file.getNombre());
+                        continue;
+                    }
+
+                    // Get S3 stream
+                    try (S3Object s3Object = amazonClient.getS3Object(file.getNombre());
+                         InputStream s3Stream = s3Object.getObjectContent()) {
+
+                        ZipEntry entry = new ZipEntry(
+                                file.getCuil() + "_" + file.getMetadata()
+                        );
+
+                        zipOut.putNextEntry(entry);
+
+                        // STREAM directly into ZIP
+                        s3Stream.transferTo(zipOut);
+
+                        zipOut.closeEntry();
+                    }
+
+                } catch (Exception e) {
+                    logger.error("Failed to add file to ZIP: " + file.getNombre(), e);
+                }
+            }
+
+            zipOut.finish();
+
+        } catch (IOException e) {
+            throw new RuntimeException("Error while streaming ZIP from S3", e);
+        }
+    }
 
 
 }
