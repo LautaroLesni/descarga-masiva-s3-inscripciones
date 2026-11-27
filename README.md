@@ -26,6 +26,9 @@ persona no técnica puede ejecutar con doble clic.
   socket (20s) explícitos. Sin esto, si el endpoint de S3 no responde por red
   (VPN caída, firewall), el SDK se queda colgado varios minutos sin avisar nada
   en vez de fallar rápido con un error claro.
+- **`AmazonS3Facade.streamZipFromS3`**: dentro del `.zip` se crea una carpeta
+  por cada CUIL distinto, con sus archivos adentro (en vez de todos los
+  archivos sueltos en la raíz del zip).
 - **`Descargar Archivos.ps1` / `Descargar Archivos.bat`**: el lanzador que usa
   la gente final. La primera vez pide host/usuario/password de Oracle y
   endpoint/keys/bucket de S3, los guarda en `conexion.json` (al lado del script,

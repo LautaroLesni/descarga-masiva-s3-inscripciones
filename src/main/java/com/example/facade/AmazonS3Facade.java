@@ -137,8 +137,12 @@ public class AmazonS3Facade {
                     try (S3Object s3Object = amazonClient.getS3Object(file.getNombre());
                          InputStream s3Stream = s3Object.getObjectContent()) {
 
+                        String carpeta = (file.getCuil() != null && !file.getCuil().isBlank())
+                                ? file.getCuil()
+                                : "sin_cuil";
+
                         ZipEntry entry = new ZipEntry(
-                                file.getCuil() + "_" + file.getMetadata()
+                                carpeta + "/" + file.getMetadata()
                         );
 
                         zipOut.putNextEntry(entry);
