@@ -79,6 +79,11 @@ public class AmazonClient {
                     AWSCredentials awsCredentials = new BasicAWSCredentials(s3AccessKey, s3SecretKey);
                     ClientConfiguration myClientConfig = new ClientConfiguration();
                     myClientConfig.setProtocol(Protocol.HTTPS);
+                    // Sin esto, si el endpoint no responde (red/VPN/firewall) el SDK
+                    // puede quedarse colgado varios minutos sin dar ningun error.
+                    myClientConfig.setConnectionTimeout(8_000);
+                    myClientConfig.setSocketTimeout(20_000);
+                    myClientConfig.setMaxErrorRetry(1);
                     System.setProperty("com.amazonaws.sdk.disableCertChecking", "true");
 
                     AmazonS3 client = new AmazonS3Client(awsCredentials, myClientConfig);
