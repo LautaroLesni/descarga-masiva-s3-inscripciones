@@ -33,7 +33,9 @@ persona no técnica puede ejecutar con doble clic.
   inscripción/instancia), al repetido se le agrega " (1)", " (2)", etc. antes
   de la extensión —igual que al descargar un archivo repetido desde el
   navegador— para no pisar al anterior dentro del zip
-  (`ZipException: duplicate entry`).
+  (`ZipException: duplicate entry`). También muestra progreso en la consola
+  (`Descargando... 1234/10279 archivos`, actualizado en la misma línea) para
+  que no parezca colgado cuando son miles de archivos.
 - **`Descargar Archivos.ps1` / `Descargar Archivos.bat`**: el lanzador que usa
   la gente final. La primera vez pide host/usuario/password de Oracle y
   endpoint/keys/bucket de S3, los guarda en `conexion.json` (al lado del script,

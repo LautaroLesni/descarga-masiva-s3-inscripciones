@@ -130,6 +130,9 @@ public class AmazonS3Facade {
             OutputStream outputStream) {
 
         Set<String> nombresUsados = new HashSet<>();
+        int total = files.size();
+        int cadaCuanto = Math.max(1, total / 50);
+        int procesados = 0;
 
         try (ZipOutputStream zipOut = new ZipOutputStream(outputStream)) {
 
@@ -166,7 +169,14 @@ public class AmazonS3Facade {
                 } catch (Exception e) {
                     logger.error("Failed to add file to ZIP: " + file.getNombre(), e);
                 }
+
+                procesados++;
+                if (procesados % cadaCuanto == 0 || procesados == total) {
+                    System.out.print("\rDescargando... " + procesados + "/" + total + " archivos");
+                    System.out.flush();
+                }
             }
+            System.out.println();
 
             zipOut.finish();
 
