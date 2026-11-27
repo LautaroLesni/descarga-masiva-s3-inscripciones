@@ -1,62 +1,106 @@
 # oracle-s3-downloader
 
-This project uses Quarkus, the Supersonic Subatomic Java Framework.
+Herramienta para buscar y descargar los archivos adjuntos de una inscripción
+(persona, instancia sede o inscripción completa) **directo contra Oracle + S3**,
+sin pasar por el backend HTTP (`servicios-externos-inscripciones`) ni necesitar
+un token de sesión. Pensada como parche operativo para cuando ese backend está
+caído, lento o devolviendo error, y para entregarla como un programa que una
+persona no técnica puede ejecutar con doble clic.
 
-If you want to learn more about Quarkus, please visit its website: <https://quarkus.io/>.
+## Qué tiene el proyecto
 
-## Running the application in dev mode
+- **`DownloadResource`**: los endpoints HTTP originales (`/download/instanciaSede/{id}`,
+  `/download/inscripcion/{id}`), pensados para correr con `mvnw quarkus:dev` y
+  probarlos por navegador/curl. Siguen funcionando igual que antes.
+- **`ConsoleMain` + `ConsoleQueryService`**: un modo consola (sin HTTP) con un
+  menú de texto para buscar por persona (CUIL+Instancia+Inscripción), por
+  Instancia Sede o por Inscripción, y bajar el resultado como `.zip`. Es el modo
+  pensado para distribuir.
+  - Fuera de un request HTTP no hay transacción ni contexto CDI activo, y
+    Hibernate/Panache lo necesitan para consultar — por eso las consultas del
+    modo consola pasan por `ConsoleQueryService`, cuyos métodos están anotados
+    `@jakarta.enterprise.context.control.ActivateRequestContext` (el patrón
+    estándar de Quarkus para esto). Ver `ConsoleQueryServiceTest` para la prueba
+    que reproduce el escenario sin HTTP.
+- **`AmazonClient`**: el cliente S3 ahora tiene timeouts de conexión (8s) y de
+  socket (20s) explícitos. Sin esto, si el endpoint de S3 no responde por red
+  (VPN caída, firewall), el SDK se queda colgado varios minutos sin avisar nada
+  en vez de fallar rápido con un error claro.
+- **`Descargar Archivos.ps1` / `Descargar Archivos.bat`**: el lanzador que usa
+  la gente final. La primera vez pide host/usuario/password de Oracle y
+  endpoint/keys/bucket de S3, los guarda en `conexion.json` (al lado del script,
+  **gitignored**, nunca se commitea) y arranca la app pasándolos como variables
+  de entorno (pisan lo que haya en `application.properties`). Las próximas
+  veces pregunta si usar esos datos guardados o volver a pedirlos.
+- **`runtime/`** (no versionado): un Java recortado a medida, generado con
+  `jlink`, para que la persona que recibe la herramienta no necesite instalar
+  Java. El lanzador lo usa automáticamente si existe (`runtime\bin\java.exe`);
+  si no está, cae al `java` del sistema.
 
-You can run your application in dev mode that enables live coding using:
+## Usarlo en desarrollo
 
-```shell script
-./mvnw compile quarkus:dev
+```shell
+.\mvnw.cmd quarkus:dev
 ```
 
-> **_NOTE:_**  Quarkus now ships with a Dev UI, which is available in dev mode only at <http://localhost:8080/q/dev/>.
+Usa los valores de `src/main/resources/application.properties` (que en este
+repo están vacíos a propósito — completalos localmente, nunca los commitees:
+el repo es público).
 
-## Packaging and running the application
+## Armar el paquete para repartir (sin Java/IDE/código fuente del lado de quien lo recibe)
 
-The application can be packaged using:
+Esto genera una carpeta que se puede comprimir y mandar tal cual; la otra
+persona la descomprime donde quiera y corre `Descargar Archivos.bat`.
 
-```shell script
-./mvnw package
-```
+1. **Compilar la app:**
 
-It produces the `quarkus-run.jar` file in the `target/quarkus-app/` directory.
-Be aware that it’s not an _über-jar_ as the dependencies are copied into the `target/quarkus-app/lib/` directory.
+   ```powershell
+   .\mvnw.cmd package -DskipTests
+   ```
 
-The application is now runnable using `java -jar target/quarkus-app/quarkus-run.jar`.
+   Genera `target\quarkus-app\quarkus-run.jar` (con sus dependencias en
+   `target\quarkus-app\lib`).
 
-If you want to build an _über-jar_, execute the following command:
+2. **Generar el Java a medida** (una sola vez, o cuando cambie el JDK usado
+   para compilar). Necesita un JDK 17+ instalado en la máquina donde se
+   compila — no hace falta en la máquina de destino:
 
-```shell script
-./mvnw package -Dquarkus.package.jar.type=uber-jar
-```
+   ```powershell
+   jlink --module-path "$env:JAVA_HOME\jmods" --add-modules ALL-MODULE-PATH --output runtime --strip-debug --no-header-files --no-man-pages
+   ```
 
-The application, packaged as an _über-jar_, is now runnable using `java -jar target/*-runner.jar`.
+   Esto crea la carpeta `runtime\` (pesa ~150 MB; incluye *todos* los módulos
+   del JDK para no arriesgarse a que falte alguno — no es el runtime más chico
+   posible, pero es el que no se rompe).
 
-## Creating a native executable
+3. **Armar el zip**, juntando solo estos 4 elementos (nada de `src`, `pom.xml`,
+   `mvnw`, ni `conexion.json`):
 
-You can create a native executable using:
+   ```powershell
+   $proj = "." # raiz del proyecto
+   $staging = "$env:TEMP\DescargaArchivosInscripcion"
+   $zipPath = "$env:TEMP\DescargaArchivosInscripcion.zip"
 
-```shell script
-./mvnw package -Dnative
-```
+   Remove-Item -Recurse -Force $staging -ErrorAction SilentlyContinue
+   Remove-Item -Force $zipPath -ErrorAction SilentlyContinue
+   New-Item -ItemType Directory -Path $staging | Out-Null
 
-Or, if you don't have GraalVM installed, you can run the native executable build in a container using:
+   Copy-Item "$proj\runtime" "$staging\runtime" -Recurse
+   Copy-Item "$proj\target\quarkus-app" "$staging\target\quarkus-app" -Recurse
+   Copy-Item "$proj\Descargar Archivos.bat" $staging
+   Copy-Item "$proj\Descargar Archivos.ps1" $staging
 
-```shell script
-./mvnw package -Dnative -Dquarkus.native.container-build=true
-```
+   Compress-Archive -Path "$staging\*" -DestinationPath $zipPath -CompressionLevel Optimal
+   ```
 
-You can then execute your native executable with: `./target/oracle-s3-downloader-1.0.0-SNAPSHOT-runner`
+4. Mandar `DescargaArchivosInscripcion.zip` (pesa ~110 MB). Quien lo reciba:
+   descomprime, doble clic en **"Descargar Archivos.bat"**, y la primera vez
+   va a pedir los datos de conexión a Oracle y S3 (los de su propio ambiente —
+   cada uno pone los suyos, nunca se comparten por este medio).
 
-If you want to learn more about building native executables, please consult <https://quarkus.io/guides/maven-tooling>.
+## Nota de seguridad
 
-## Provided Code
-
-### REST
-
-Easily start your REST Web Services
-
-[Related guide section...](https://quarkus.io/guides/getting-started-reactive#reactive-jax-rs-resources)
+- `application.properties` tiene los campos de conexión vacíos a propósito.
+  Nunca commitear ahí credenciales reales: el repo es público.
+- `conexion.json` (lo que genera el lanzador) y `runtime/` están en
+  `.gitignore` y no deben subirse nunca.
