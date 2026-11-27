@@ -59,6 +59,8 @@ if (-not $usarGuardada) {
     $dbPort  = Read-Host "  Puerto (ENTER = 1521)"
     if ([string]::IsNullOrWhiteSpace($dbPort)) { $dbPort = "1521" }
     $dbSid   = Read-Host "  SID o nombre de servicio"
+    $tipoId  = Read-Host "  Lo anterior es un 'Service Name' (no un SID)? (s/n, ENTER = s)"
+    $dbEsServiceName = -not ($tipoId -eq 'n')
     $dbUser  = Read-Host "  Usuario"
     $dbPass  = Read-Host "  Password"
 
@@ -72,11 +74,12 @@ if (-not $usarGuardada) {
     $s3Bucket    = Read-Host "  Nombre del bucket"
 
     $config = [PSCustomObject]@{
-        dbHost      = $dbHost
-        dbPort      = $dbPort
-        dbSid       = $dbSid
-        dbUser      = $dbUser
-        dbPass      = $dbPass
+        dbHost           = $dbHost
+        dbPort           = $dbPort
+        dbSid            = $dbSid
+        dbEsServiceName  = $dbEsServiceName
+        dbUser           = $dbUser
+        dbPass           = $dbPass
         s3Endpoint  = $s3Endpoint
         s3Port      = $s3Port
         s3AccessKey = $s3AccessKey
@@ -90,7 +93,11 @@ if (-not $usarGuardada) {
     Write-Host "(la proxima vez no se van a volver a pedir)"
 }
 
-$env:QUARKUS_DATASOURCE_JDBC_URL = "jdbc:oracle:thin:@$($config.dbHost):$($config.dbPort):$($config.dbSid)"
+if ($config.dbEsServiceName) {
+    $env:QUARKUS_DATASOURCE_JDBC_URL = "jdbc:oracle:thin:@//$($config.dbHost):$($config.dbPort)/$($config.dbSid)"
+} else {
+    $env:QUARKUS_DATASOURCE_JDBC_URL = "jdbc:oracle:thin:@$($config.dbHost):$($config.dbPort):$($config.dbSid)"
+}
 $env:QUARKUS_DATASOURCE_USERNAME = $config.dbUser
 $env:QUARKUS_DATASOURCE_PASSWORD = $config.dbPass
 $env:APP_S3_ENDPOINT    = $config.s3Endpoint
