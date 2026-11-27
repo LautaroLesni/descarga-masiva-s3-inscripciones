@@ -145,14 +145,7 @@ public class AmazonS3Facade {
                                 ? file.getCuil()
                                 : "sin_cuil";
 
-                        String nombreEntrada = carpeta + "/" + file.getMetadata();
-                        if (!nombresUsados.add(nombreEntrada)) {
-                            // La misma persona ya tiene otro archivo con este
-                            // nombre (p.ej. subido para otra inscripcion): se
-                            // desambigua con el id del registro para no pisarlo.
-                            nombreEntrada = carpeta + "/" + file.getId() + "_" + file.getMetadata();
-                            nombresUsados.add(nombreEntrada);
-                        }
+                        String nombreEntrada = nombreEntradaDisponible(carpeta, file.getMetadata(), nombresUsados);
 
                         ZipEntry entry = new ZipEntry(nombreEntrada);
 
@@ -182,5 +175,31 @@ public class AmazonS3Facade {
         }
     }
 
+    // Si "carpeta/nombre" ya esta usado, prueba "carpeta/nombre (1)",
+    // "carpeta/nombre (2)", etc. (igual que al descargar un archivo
+    // repetido desde el navegador) hasta encontrar uno libre.
+    private String nombreEntradaDisponible(String carpeta, String nombreArchivo, Set<String> nombresUsados) {
+        String candidato = carpeta + "/" + nombreArchivo;
+        if (nombresUsados.add(candidato)) {
+            return candidato;
+        }
+
+        String base = nombreArchivo;
+        String extension = "";
+        int puntoFinal = nombreArchivo.lastIndexOf('.');
+        if (puntoFinal > 0) {
+            base = nombreArchivo.substring(0, puntoFinal);
+            extension = nombreArchivo.substring(puntoFinal);
+        }
+
+        int contador = 1;
+        String candidatoNumerado;
+        do {
+            candidatoNumerado = carpeta + "/" + base + " (" + contador + ")" + extension;
+            contador++;
+        } while (!nombresUsados.add(candidatoNumerado));
+
+        return candidatoNumerado;
+    }
 
 }
