@@ -131,13 +131,9 @@ public class AmazonS3Facade {
 
             for (RepositorioArchivo file : files) {
                 try {
-                    // Check existence
-                    if (!amazonClient.doesObjectExist(file.getNombre())) {
-                        logger.warn("Skipping missing S3 key: " + file.getNombre());
-                        continue;
-                    }
-
-                    // Get S3 stream
+                    // Bajar directo con GET en vez de chequear antes con HEAD
+                    // (doesObjectExist): algunos gateways/WAF delante del S3
+                    // bloquean HEAD con 403 aunque GET funcione bien.
                     try (S3Object s3Object = amazonClient.getS3Object(file.getNombre());
                          InputStream s3Stream = s3Object.getObjectContent()) {
 
@@ -153,6 +149,12 @@ public class AmazonS3Facade {
                         zipOut.closeEntry();
                     }
 
+                } catch (AmazonS3Exception e) {
+                    if ("NoSuchKey".equals(e.getErrorCode())) {
+                        logger.warn("Skipping missing S3 key: " + file.getNombre());
+                    } else {
+                        logger.error("Failed to add file to ZIP: " + file.getNombre(), e);
+                    }
                 } catch (Exception e) {
                     logger.error("Failed to add file to ZIP: " + file.getNombre(), e);
                 }
