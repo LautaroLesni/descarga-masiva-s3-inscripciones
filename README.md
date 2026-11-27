@@ -32,6 +32,16 @@ persona no técnica puede ejecutar con doble clic.
   **gitignored**, nunca se commitea) y arranca la app pasándolos como variables
   de entorno (pisan lo que haya en `application.properties`). Las próximas
   veces pregunta si usar esos datos guardados o volver a pedirlos.
+  - También pregunta si el identificador de la base es un **Service Name** o
+    un **SID** (cambia la sintaxis de la URL JDBC: `host:puerto/service` vs
+    `host:puerto:SID`), y opcionalmente el **esquema de las tablas**. El
+    esquema solo hace falta completarlo si el usuario con el que te conectás
+    no es el dueño de las tablas (p.ej. en dev `INSCRIPCION2` es dueño de sus
+    propias tablas y por eso nunca hizo falta; si en producción el esquema es
+    `INSCRIPCION` pero te logueas con otro usuario con permisos de lectura,
+    hay que indicarlo o las consultas fallan con `ORA-00942`). Se mapea a
+    `quarkus.hibernate-orm.database.default-schema` vía la variable de entorno
+    `QUARKUS_HIBERNATE_ORM_DATABASE_DEFAULT_SCHEMA`.
 - **`runtime/`** (no versionado): un Java recortado a medida, generado con
   `jlink`, para que la persona que recibe la herramienta no necesite instalar
   Java. El lanzador lo usa automáticamente si existe (`runtime\bin\java.exe`);

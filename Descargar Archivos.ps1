@@ -63,6 +63,7 @@ if (-not $usarGuardada) {
     $dbEsServiceName = -not ($tipoId -eq 'n')
     $dbUser  = Read-Host "  Usuario"
     $dbPass  = Read-Host "  Password"
+    $dbSchema = Read-Host "  Esquema de las tablas (ENTER = mismo que el usuario)"
 
     Write-Host ""
     Write-Host "Almacenamiento de archivos (S3):"
@@ -80,6 +81,7 @@ if (-not $usarGuardada) {
         dbEsServiceName  = $dbEsServiceName
         dbUser           = $dbUser
         dbPass           = $dbPass
+        dbSchema         = $dbSchema
         s3Endpoint  = $s3Endpoint
         s3Port      = $s3Port
         s3AccessKey = $s3AccessKey
@@ -100,6 +102,9 @@ if ($config.dbEsServiceName) {
 }
 $env:QUARKUS_DATASOURCE_USERNAME = $config.dbUser
 $env:QUARKUS_DATASOURCE_PASSWORD = $config.dbPass
+if (-not [string]::IsNullOrWhiteSpace($config.dbSchema)) {
+    $env:QUARKUS_HIBERNATE_ORM_DATABASE_DEFAULT_SCHEMA = $config.dbSchema
+}
 $env:APP_S3_ENDPOINT    = $config.s3Endpoint
 $env:APP_S3_PORT        = $config.s3Port
 $env:APP_S3_ACCESSKEY   = $config.s3AccessKey
