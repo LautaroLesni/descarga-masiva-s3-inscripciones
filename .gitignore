@@ -40,6 +40,9 @@ nb-configuration.xml
 .env
 conexion.json
 
+# Runtime a medida generado con jlink (ver README para regenerarlo)
+/runtime/
+
 # Plugin directory
 /.quarkus/cli/plugins/
 # TLS Certificates

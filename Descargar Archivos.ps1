@@ -9,6 +9,8 @@ $ErrorActionPreference = 'Stop'
 $carpetaScript = $PSScriptRoot
 $archivoConfig = Join-Path $carpetaScript "conexion.json"
 $jar = Join-Path $carpetaScript "target\quarkus-app\quarkus-run.jar"
+$javaPropio = Join-Path $carpetaScript "runtime\bin\java.exe"
+$javaExe = if (Test-Path $javaPropio) { $javaPropio } else { "java" }
 
 function Pausar-Salir {
     Write-Host ""
@@ -101,6 +103,6 @@ Write-Host ""
 Write-Host "Iniciando..."
 Write-Host ""
 
-& java -jar $jar
+& $javaExe -jar $jar
 
 Pausar-Salir
