@@ -28,7 +28,10 @@ persona no técnica puede ejecutar con doble clic.
   en vez de fallar rápido con un error claro.
 - **`AmazonS3Facade.streamZipFromS3`**: dentro del `.zip` se crea una carpeta
   por cada CUIL distinto, con sus archivos adentro (en vez de todos los
-  archivos sueltos en la raíz del zip).
+  archivos sueltos en la raíz del zip). Si una misma persona tiene dos
+  registros con el mismo nombre de archivo (subido dos veces, o para distinta
+  inscripción/instancia), al segundo se le antepone el id del registro para
+  no pisar al primero dentro del zip (`ZipException: duplicate entry`).
 - **`Descargar Archivos.ps1` / `Descargar Archivos.bat`**: el lanzador que usa
   la gente final. La primera vez pide host/usuario/password de Oracle y
   endpoint/keys/bucket de S3, los guarda en `conexion.json` (al lado del script,

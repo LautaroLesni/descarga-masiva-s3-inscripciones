@@ -17,7 +17,9 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -127,6 +129,8 @@ public class AmazonS3Facade {
             List<RepositorioArchivo> files,
             OutputStream outputStream) {
 
+        Set<String> nombresUsados = new HashSet<>();
+
         try (ZipOutputStream zipOut = new ZipOutputStream(outputStream)) {
 
             for (RepositorioArchivo file : files) {
@@ -141,9 +145,16 @@ public class AmazonS3Facade {
                                 ? file.getCuil()
                                 : "sin_cuil";
 
-                        ZipEntry entry = new ZipEntry(
-                                carpeta + "/" + file.getMetadata()
-                        );
+                        String nombreEntrada = carpeta + "/" + file.getMetadata();
+                        if (!nombresUsados.add(nombreEntrada)) {
+                            // La misma persona ya tiene otro archivo con este
+                            // nombre (p.ej. subido para otra inscripcion): se
+                            // desambigua con el id del registro para no pisarlo.
+                            nombreEntrada = carpeta + "/" + file.getId() + "_" + file.getMetadata();
+                            nombresUsados.add(nombreEntrada);
+                        }
+
+                        ZipEntry entry = new ZipEntry(nombreEntrada);
 
                         zipOut.putNextEntry(entry);
 
