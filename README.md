@@ -14,8 +14,15 @@ persona no técnica puede ejecutar con doble clic.
   probarlos por navegador/curl. Siguen funcionando igual que antes.
 - **`ConsoleMain` + `ConsoleQueryService`**: un modo consola (sin HTTP) con un
   menú de texto para buscar por persona (CUIL+Instancia+Inscripción), por
-  Instancia Sede o por Inscripción, y bajar el resultado como `.zip`. Es el modo
-  pensado para distribuir.
+  Instancia Sede, por Inscripción, o por **múltiples CUIL** (misma Instancia +
+  Inscripción), y bajar el resultado como `.zip`. Es el modo pensado para
+  distribuir.
+  - La opción 4 (múltiples CUIL) acepta pegar los CUIL separados por coma,
+    espacio, o uno por renglón (como queda al copiar una columna de Excel);
+    se sigue leyendo hasta que se deja una línea vacía. Si alguno no tiene
+    archivos para esa Instancia + Inscripción, se lista en la consola y
+    además se guarda un `errores-<nombre-del-zip>.json` al lado del zip
+    (en el Escritorio, carpeta `ArchivosInscripcion`) con el detalle.
   - Fuera de un request HTTP no hay transacción ni contexto CDI activo, y
     Hibernate/Panache lo necesitan para consultar — por eso las consultas del
     modo consola pasan por `ConsoleQueryService`, cuyos métodos están anotados

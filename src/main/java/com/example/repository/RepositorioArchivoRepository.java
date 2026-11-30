@@ -8,6 +8,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,6 +35,30 @@ public class RepositorioArchivoRepository implements PanacheRepository<Repositor
                 params
         );
         return query.list();
+    }
+
+    public List<RepositorioArchivo> findRepositorioArchivoByCuilsInscripcionInstancia(
+            final List<String> cuils, Long inscripcionId, Long instanciaSedeId) {
+
+        List<RepositorioArchivo> resultado = new ArrayList<>();
+        int tamanioLote = 1000; // limite de Oracle para IN (...)
+
+        for (int i = 0; i < cuils.size(); i += tamanioLote) {
+            List<String> lote = cuils.subList(i, Math.min(i + tamanioLote, cuils.size()));
+
+            Map<String, Object> params = new HashMap<>();
+            params.put("cuils", lote);
+            params.put("inscripcionId", inscripcionId);
+            params.put("instanciaSedeId", instanciaSedeId);
+
+            PanacheQuery<RepositorioArchivo> query = find(
+                    "cuil IN :cuils AND inscripcionId = :inscripcionId AND instanciaSedeId = :instanciaSedeId",
+                    params
+            );
+            resultado.addAll(query.list());
+        }
+
+        return resultado;
     }
 
     public List<RepositorioArchivo> findRepositorioArchivoByInstanciaSedeId(

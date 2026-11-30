@@ -1,8 +1,10 @@
 package com.example;
 
 import com.example.dto.AmazonGetFileDTO;
+import com.example.dto.ResultadoBusquedaMultiple;
 import com.example.entity.RepositorioArchivo;
 import com.example.facade.AmazonS3Facade;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.quarkus.runtime.QuarkusApplication;
 import io.quarkus.runtime.annotations.QuarkusMain;
 import jakarta.inject.Inject;
@@ -12,8 +14,14 @@ import java.io.FileOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Scanner;
+import java.util.Set;
 
 /**
  * Modo consola: permite descargar los archivos directamente desde
@@ -46,11 +54,15 @@ public class ConsoleMain implements QuarkusApplication {
             System.out.println("  1) Los archivos de UNA PERSONA (CUIL + Instancia + Inscripcion)");
             System.out.println("  2) TODOS los archivos de una INSTANCIA SEDE");
             System.out.println("  3) TODOS los archivos de una INSCRIPCION");
-            System.out.print("Opcion (1/2/3): ");
+            System.out.println("  4) Descargar MULTIPLES CUIL (misma Instancia + Inscripcion)");
+            System.out.print("Opcion (1/2/3/4): ");
             String opcion = leerLinea(scanner);
 
             List<RepositorioArchivo> files = null;
             String nombreZip = null;
+            List<String> cuilsSinArchivos = null;
+            Long instanciaError = null;
+            Long inscripcionError = null;
 
             try {
                 switch (opcion) {
@@ -85,6 +97,29 @@ public class ConsoleMain implements QuarkusApplication {
                         nombreZip = "inscripcion-" + inscripcionId + ".zip";
                         break;
                     }
+                    case "4": {
+                        Long instancia = pedirLong(scanner, "ID de Instancia: ");
+                        Long inscripcion = pedirLong(scanner, "ID de Inscripcion: ");
+                        if (instancia == null || inscripcion == null) continue;
+
+                        System.out.println("Pegue los CUIL (separados por coma, o uno por renglon)");
+                        System.out.println("y despues presione ENTER en una linea vacia para terminar:");
+                        List<String> cuils = leerListaCuils(scanner);
+
+                        if (cuils.isEmpty()) {
+                            System.out.println("No se ingreso ningun CUIL valido.");
+                            continue;
+                        }
+
+                        System.out.println("Buscando archivos de " + cuils.size() + " CUIL(es)...");
+                        ResultadoBusquedaMultiple resultado = consoleQueryService.porMultiplesCuiles(instancia, inscripcion, cuils);
+                        files = resultado.archivos();
+                        cuilsSinArchivos = resultado.cuilsSinArchivos();
+                        instanciaError = instancia;
+                        inscripcionError = inscripcion;
+                        nombreZip = "instancia-" + instancia + "-inscripcion-" + inscripcion + "-multiples-cuiles.zip";
+                        break;
+                    }
                     default:
                         System.out.println("Opcion invalida.");
                         continue;
@@ -113,6 +148,15 @@ public class ConsoleMain implements QuarkusApplication {
                 }
             }
 
+            if (cuilsSinArchivos != null && !cuilsSinArchivos.isEmpty()) {
+                System.out.println();
+                System.out.println("No se encontraron archivos para " + cuilsSinArchivos.size() + " CUIL(es):");
+                for (String cuilFaltante : cuilsSinArchivos) {
+                    System.out.println("  - " + cuilFaltante);
+                }
+                guardarErroresJson(instanciaError, inscripcionError, cuilsSinArchivos, nombreZip);
+            }
+
             System.out.print("Desea hacer otra descarga? (s/n): ");
             String otra = leerLinea(scanner);
             if (!otra.equalsIgnoreCase("s")) break;
@@ -134,6 +178,48 @@ public class ConsoleMain implements QuarkusApplication {
         } catch (NumberFormatException e) {
             System.out.println("Debe ingresar un numero valido.");
             return null;
+        }
+    }
+
+    // Acepta CUIL separados por coma/espacio en una sola linea, o uno por
+    // renglon (como queda al pegar una columna de Excel). Se sigue leyendo
+    // linea por linea hasta que el usuario deja una linea vacia.
+    private List<String> leerListaCuils(Scanner scanner) {
+        Set<String> cuils = new LinkedHashSet<>();
+        while (scanner.hasNextLine()) {
+            String linea = scanner.nextLine();
+            if (linea == null || linea.isBlank()) {
+                break;
+            }
+            for (String parte : linea.split("[,;\\s]+")) {
+                String cuil = parte.trim();
+                if (!cuil.isEmpty()) {
+                    cuils.add(cuil);
+                }
+            }
+        }
+        return new ArrayList<>(cuils);
+    }
+
+    private void guardarErroresJson(Long instanciaSedeId, Long inscripcionId, List<String> cuilsSinArchivos, String nombreZip) {
+        try {
+            Path carpeta = Paths.get(System.getProperty("user.home"), "Desktop", "ArchivosInscripcion");
+            Files.createDirectories(carpeta);
+
+            String base = nombreZip != null ? nombreZip.replaceFirst("\\.zip$", "") : "multiples-cuiles";
+            Path destino = carpeta.resolve("errores-" + base + ".json");
+
+            Map<String, Object> error = new LinkedHashMap<>();
+            error.put("fecha", LocalDateTime.now().toString());
+            error.put("instanciaSedeId", instanciaSedeId);
+            error.put("inscripcionId", inscripcionId);
+            error.put("cuilsSinArchivos", cuilsSinArchivos);
+
+            new ObjectMapper().writerWithDefaultPrettyPrinter().writeValue(destino.toFile(), error);
+            System.out.println("Detalle de los CUIL sin archivos guardado en: " + destino);
+        } catch (Exception e) {
+            logger.error("Error al guardar el archivo de errores", e);
+            System.out.println("No se pudo guardar el detalle de errores: " + e.getMessage());
         }
     }
 }
